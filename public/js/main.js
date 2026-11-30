@@ -14,7 +14,7 @@ let horarioSeleccionado = null;
 let citaConfirmadaActual = null;
 
 document.addEventListener("DOMContentLoaded", () => {
-  inicializarFecha();
+  configurarSelectorFecha();
   cargarEspecialidades();
   cargarMetricasHero();
   inicializarFiltrosNumericos();
@@ -271,17 +271,83 @@ function inicializarFiltrosNumericos() {
   }
 }
 
+// Obtener fecha actual en hora local de Perú (YYYY-MM-DD)
+function obtenerFechaHoyPeru() {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Lima",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(new Date());
+  } catch (e) {
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+}
+
 // Inicializar selector de fecha con fecha mínima hoy en hora local
 function inicializarFecha() {
   const inputFecha = document.getElementById("cita-fecha");
   if (!inputFecha) return;
-  const d = new Date();
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  const hoy = `${year}-${month}-${day}`;
+  const hoy = obtenerFechaHoyPeru();
   inputFecha.min = hoy;
-  inputFecha.value = hoy;
+  inputFecha.setAttribute("min", hoy);
+  if (!inputFecha.value || inputFecha.value < hoy) {
+    inputFecha.value = hoy;
+    inputFecha.setAttribute("value", hoy);
+  }
+}
+
+// Bloqueo y validación estricta para evitar seleccionar fechas pasadas
+function asegurarFechaMinima() {
+  const inputFecha = document.getElementById("cita-fecha");
+  if (!inputFecha) return;
+  const hoy = obtenerFechaHoyPeru();
+  inputFecha.min = hoy;
+  inputFecha.setAttribute("min", hoy);
+
+  if (inputFecha.value && inputFecha.value < hoy) {
+    inputFecha.value = hoy;
+    inputFecha.setAttribute("value", hoy);
+    mostrarAvisoFechaPasada();
+  }
+}
+
+let timerAvisoFecha = null;
+function mostrarAvisoFechaPasada() {
+  const aviso = document.getElementById("aviso-fecha-pasada");
+  if (!aviso) return;
+  aviso.textContent = "No es posible seleccionar fechas pasadas. Se ha seleccionado la fecha actual.";
+  aviso.style.display = "block";
+  if (timerAvisoFecha) clearTimeout(timerAvisoFecha);
+  timerAvisoFecha = setTimeout(() => {
+    aviso.style.display = "none";
+  }, 4000);
+}
+
+// Configurar listeners del selector de fecha para móviles y navegadores de escritorio
+function configurarSelectorFecha() {
+  const inputFecha = document.getElementById("cita-fecha");
+  if (!inputFecha) return;
+
+  inicializarFecha();
+
+  // Forzar restricción de mínimo ante cualquier interacción (táctil o clic)
+  inputFecha.addEventListener("focus", asegurarFechaMinima);
+  inputFecha.addEventListener("click", asegurarFechaMinima);
+  inputFecha.addEventListener("touchstart", asegurarFechaMinima, { passive: true });
+
+  const gestionarCambioFecha = () => {
+    asegurarFechaMinima();
+    cargarHorariosDisponibles();
+  };
+
+  inputFecha.addEventListener("change", gestionarCambioFecha);
+  inputFecha.addEventListener("input", gestionarCambioFecha);
 }
 
 // Cargar métricas en vivo en la cabecera
@@ -366,6 +432,7 @@ function actualizarLabelEspecialidad() {
 
 // Cargar los horarios disponibles para la especialidad y fecha
 async function cargarHorariosDisponibles() {
+  asegurarFechaMinima();
   const fecha = document.getElementById("cita-fecha")?.value;
   const espCod = especialidadSeleccionada ? especialidadSeleccionada.codigo : "MED_GEN";
   const container = document.getElementById("slots-container");
@@ -510,6 +577,7 @@ function irPaso(numero) {
 
   // Cargar horarios al entrar al paso 3
   if (numero === 3) {
+    asegurarFechaMinima();
     cargarHorariosDisponibles();
   }
 
@@ -566,6 +634,17 @@ async function confirmarYGuardarCita() {
   }
   const msgErr = document.getElementById("slot-error-msg");
   if (msgErr) msgErr.style.display = "none";
+
+  // Verificar que la fecha de la cita no sea anterior a hoy
+  const inputFecha = document.getElementById("cita-fecha");
+  const hoyPeru = obtenerFechaHoyPeru();
+  if (inputFecha && inputFecha.value < hoyPeru) {
+    inputFecha.value = hoyPeru;
+    inputFecha.setAttribute("value", hoyPeru);
+    mostrarAvisoFechaPasada();
+    cargarHorariosDisponibles();
+    return;
+  }
 
   const btnSubmit = document.getElementById("btn-confirmar-cita");
   if (btnSubmit) {
