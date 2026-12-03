@@ -271,6 +271,13 @@ function inicializarFiltrosNumericos() {
   }
 }
 
+const MESES_ES = [
+  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+];
+let calViewYear = null;
+let calViewMonth = null;
+
 // Obtener fecha actual en hora local de Perú (YYYY-MM-DD)
 function obtenerFechaHoyPeru() {
   try {
@@ -289,17 +296,38 @@ function obtenerFechaHoyPeru() {
   }
 }
 
+function formatearFechaVisible(isoDate) {
+  if (!isoDate || !isoDate.includes("-")) return "--/--/----";
+  const [y, m, d] = isoDate.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+function establecerFechaCita(isoDate) {
+  const inputFecha = document.getElementById("cita-fecha");
+  const textoEl = document.getElementById("cita-fecha-texto");
+  if (!inputFecha) return;
+
+  const hoy = obtenerFechaHoyPeru();
+  const fechaValida = (!isoDate || isoDate < hoy) ? hoy : isoDate;
+
+  inputFecha.value = fechaValida;
+  inputFecha.setAttribute("value", fechaValida);
+  if (textoEl) {
+    textoEl.textContent = formatearFechaVisible(fechaValida);
+  }
+
+  const [y, m] = fechaValida.split("-").map(Number);
+  calViewYear = y;
+  calViewMonth = m - 1;
+}
+
 // Inicializar selector de fecha con fecha mínima hoy en hora local
 function inicializarFecha() {
   const inputFecha = document.getElementById("cita-fecha");
   if (!inputFecha) return;
   const hoy = obtenerFechaHoyPeru();
-  inputFecha.min = hoy;
-  inputFecha.setAttribute("min", hoy);
-  if (!inputFecha.value || inputFecha.value < hoy) {
-    inputFecha.value = hoy;
-    inputFecha.setAttribute("value", hoy);
-  }
+  const valorActual = inputFecha.value;
+  establecerFechaCita((!valorActual || valorActual < hoy) ? hoy : valorActual);
 }
 
 // Bloqueo y validación estricta para evitar seleccionar fechas pasadas
@@ -307,47 +335,195 @@ function asegurarFechaMinima() {
   const inputFecha = document.getElementById("cita-fecha");
   if (!inputFecha) return;
   const hoy = obtenerFechaHoyPeru();
-  inputFecha.min = hoy;
-  inputFecha.setAttribute("min", hoy);
-
-  if (inputFecha.value && inputFecha.value < hoy) {
-    inputFecha.value = hoy;
-    inputFecha.setAttribute("value", hoy);
-    mostrarAvisoFechaPasada();
+  if (!inputFecha.value || inputFecha.value < hoy) {
+    establecerFechaCita(hoy);
+  } else {
+    const textoEl = document.getElementById("cita-fecha-texto");
+    if (textoEl) textoEl.textContent = formatearFechaVisible(inputFecha.value);
   }
 }
 
-let timerAvisoFecha = null;
-function mostrarAvisoFechaPasada() {
-  const aviso = document.getElementById("aviso-fecha-pasada");
-  if (!aviso) return;
-  aviso.textContent = "No es posible seleccionar fechas pasadas. Se ha seleccionado la fecha actual.";
-  aviso.style.display = "block";
-  if (timerAvisoFecha) clearTimeout(timerAvisoFecha);
-  timerAvisoFecha = setTimeout(() => {
-    aviso.style.display = "none";
-  }, 4000);
+function renderizarCalendario() {
+  const grid = document.getElementById("cal-days-grid");
+  const titleEl = document.getElementById("cal-month-year");
+  const prevBtn = document.getElementById("cal-prev-month");
+  const inputFecha = document.getElementById("cita-fecha");
+  if (!grid || !titleEl) return;
+
+  const hoy = obtenerFechaHoyPeru();
+  const [hoyY, hoyM] = hoy.split("-").map(Number);
+  const selectedIso = (inputFecha && inputFecha.value >= hoy) ? inputFecha.value : hoy;
+
+  if (calViewYear === null || calViewMonth === null) {
+    const [sy, sm] = selectedIso.split("-").map(Number);
+    calViewYear = sy;
+    calViewMonth = sm - 1;
+  }
+
+  // No permitir navegar a meses anteriores al mes actual
+  if (calViewYear < hoyY || (calViewYear === hoyY && calViewMonth < hoyM - 1)) {
+    calViewYear = hoyY;
+    calViewMonth = hoyM - 1;
+  }
+
+  titleEl.textContent = `${MESES_ES[calViewMonth]} de ${calViewYear}`;
+  if (prevBtn) {
+    prevBtn.disabled = (calViewYear === hoyY && calViewMonth === hoyM - 1);
+  }
+
+  const firstDay = new Date(calViewYear, calViewMonth, 1);
+  const startOffset = (firstDay.getDay() + 6) % 7; // Lunes = 0 ... Domingo = 6
+  const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+  const totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+
+  grid.innerHTML = "";
+
+  for (let i = 0; i < totalCells; i++) {
+    const cellDate = new Date(calViewYear, calViewMonth, 1 - startOffset + i);
+    const cy = cellDate.getFullYear();
+    const cm = String(cellDate.getMonth() + 1).padStart(2, "0");
+    const cd = String(cellDate.getDate()).padStart(2, "0");
+    const cellIso = `${cy}-${cm}-${cd}`;
+
+    const isPast = cellIso < hoy;
+    const isCurrentMonth = (cy === calViewYear && cellDate.getMonth() === calViewMonth);
+    const isToday = (cellIso === hoy);
+    const isSelected = (cellIso === selectedIso);
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = String(cellDate.getDate());
+
+    const clases = ["cal-day"];
+    if (!isCurrentMonth) clases.push("other-month");
+    if (isPast) clases.push("disabled");
+    if (isToday) clases.push("today");
+    if (isSelected) clases.push("selected");
+    btn.className = clases.join(" ");
+
+    if (isPast) {
+      btn.disabled = true;
+      btn.setAttribute("aria-disabled", "true");
+      btn.tabIndex = -1;
+    } else {
+      btn.setAttribute("aria-label", formatearFechaVisible(cellIso));
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        establecerFechaCita(cellIso);
+        cerrarCalendario();
+        cargarHorariosDisponibles();
+      });
+    }
+
+    grid.appendChild(btn);
+  }
 }
 
-// Configurar listeners del selector de fecha para móviles y navegadores de escritorio
-function configurarSelectorFecha() {
+function abrirCalendario() {
+  const popover = document.getElementById("custom-calendar-popover");
+  const trigger = document.getElementById("cita-fecha-trigger");
   const inputFecha = document.getElementById("cita-fecha");
-  if (!inputFecha) return;
+  if (!popover || !trigger) return;
+
+  asegurarFechaMinima();
+  const selectedIso = inputFecha?.value || obtenerFechaHoyPeru();
+  const [sy, sm] = selectedIso.split("-").map(Number);
+  calViewYear = sy;
+  calViewMonth = sm - 1;
+
+  renderizarCalendario();
+  popover.style.display = "block";
+  trigger.setAttribute("aria-expanded", "true");
+}
+
+function cerrarCalendario() {
+  const popover = document.getElementById("custom-calendar-popover");
+  const trigger = document.getElementById("cita-fecha-trigger");
+  if (popover) popover.style.display = "none";
+  if (trigger) trigger.setAttribute("aria-expanded", "false");
+}
+
+// Configurar calendario personalizado compatible con móviles y escritorio
+function configurarSelectorFecha() {
+  const trigger = document.getElementById("cita-fecha-trigger");
+  const popover = document.getElementById("custom-calendar-popover");
+  const prevBtn = document.getElementById("cal-prev-month");
+  const nextBtn = document.getElementById("cal-next-month");
+  const hoyBtn = document.getElementById("cal-btn-hoy");
+  const cerrarBtn = document.getElementById("cal-btn-cerrar");
 
   inicializarFecha();
+  if (!trigger || !popover) return;
 
-  // Forzar restricción de mínimo ante cualquier interacción (táctil o clic)
-  inputFecha.addEventListener("focus", asegurarFechaMinima);
-  inputFecha.addEventListener("click", asegurarFechaMinima);
-  inputFecha.addEventListener("touchstart", asegurarFechaMinima, { passive: true });
+  trigger.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isOpen = popover.style.display === "block";
+    if (isOpen) {
+      cerrarCalendario();
+    } else {
+      abrirCalendario();
+    }
+  });
 
-  const gestionarCambioFecha = () => {
-    asegurarFechaMinima();
-    cargarHorariosDisponibles();
-  };
+  popover.addEventListener("click", (e) => {
+    e.stopPropagation();
+  });
 
-  inputFecha.addEventListener("change", gestionarCambioFecha);
-  inputFecha.addEventListener("input", gestionarCambioFecha);
+  if (prevBtn) {
+    prevBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const hoy = obtenerFechaHoyPeru();
+      const [hoyY, hoyM] = hoy.split("-").map(Number);
+      if (calViewYear > hoyY || (calViewYear === hoyY && calViewMonth > hoyM - 1)) {
+        calViewMonth -= 1;
+        if (calViewMonth < 0) {
+          calViewMonth = 11;
+          calViewYear -= 1;
+        }
+        renderizarCalendario();
+      }
+    });
+  }
+
+  if (nextBtn) {
+    nextBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      calViewMonth += 1;
+      if (calViewMonth > 11) {
+        calViewMonth = 0;
+        calViewYear += 1;
+      }
+      renderizarCalendario();
+    });
+  }
+
+  if (hoyBtn) {
+    hoyBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      establecerFechaCita(obtenerFechaHoyPeru());
+      cerrarCalendario();
+      cargarHorariosDisponibles();
+    });
+  }
+
+  if (cerrarBtn) {
+    cerrarBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      cerrarCalendario();
+    });
+  }
+
+  document.addEventListener("click", (e) => {
+    if (popover.style.display === "block" && !e.target.closest(".date-picker-group")) {
+      cerrarCalendario();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && popover.style.display === "block") {
+      cerrarCalendario();
+    }
+  });
 }
 
 // Cargar métricas en vivo en la cabecera
@@ -575,6 +751,8 @@ function irPaso(numero) {
     }
   }
 
+  cerrarCalendario();
+
   // Cargar horarios al entrar al paso 3
   if (numero === 3) {
     asegurarFechaMinima();
@@ -639,9 +817,7 @@ async function confirmarYGuardarCita() {
   const inputFecha = document.getElementById("cita-fecha");
   const hoyPeru = obtenerFechaHoyPeru();
   if (inputFecha && inputFecha.value < hoyPeru) {
-    inputFecha.value = hoyPeru;
-    inputFecha.setAttribute("value", hoyPeru);
-    mostrarAvisoFechaPasada();
+    establecerFechaCita(hoyPeru);
     cargarHorariosDisponibles();
     return;
   }
@@ -841,7 +1017,8 @@ async function hacerCheckInDesdeCita() {
 // Reiniciar formulario para una nueva cita
 function reiniciarFormulario() {
   document.getElementById("booking-form")?.reset();
-  inicializarFecha();
+  establecerFechaCita(obtenerFechaHoyPeru());
+  cerrarCalendario();
   citaConfirmadaActual = null;
   horarioSeleccionado = null;
   restablecerCamposPacienteSiCambiaDni();

@@ -365,11 +365,38 @@
           </p>
 
           <div style="display: flex; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 1.5rem;">
-            <div class="form-group" style="min-width: 250px;">
-              <label for="cita-fecha">Seleccione la Fecha de Atención: <span class="req">*</span></label>
-              <input type="date" id="cita-fecha">
-              <div id="aviso-fecha-pasada" style="display: none; width: 100%; box-sizing: border-box; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 8px 12px; color: #92400e; font-size: 0.85rem; margin-top: 6px;">
-                No es posible seleccionar fechas pasadas. Se ha seleccionado la fecha de hoy.
+            <div class="form-group date-picker-group" style="min-width: 250px; position: relative;">
+              <label for="cita-fecha-trigger">Seleccione la Fecha de Atención: <span class="req">*</span></label>
+              <input type="hidden" id="cita-fecha" name="fecha">
+              <button type="button" id="cita-fecha-trigger" class="date-picker-trigger" aria-haspopup="dialog" aria-expanded="false">
+                <span id="cita-fecha-texto">--/--/----</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+              </button>
+              <div id="custom-calendar-popover" class="custom-calendar-popover" role="dialog" aria-label="Seleccionar fecha de atención" style="display: none;">
+                <div class="cal-header">
+                  <span id="cal-month-year" class="cal-month-year"></span>
+                  <div class="cal-nav-btns">
+                    <button type="button" id="cal-prev-month" class="cal-nav-btn" aria-label="Mes anterior">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                    </button>
+                    <button type="button" id="cal-next-month" class="cal-nav-btn" aria-label="Mes siguiente">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="cal-weekdays">
+                  <span>LU</span><span>MA</span><span>MI</span><span>JU</span><span>VI</span><span>SA</span><span>DO</span>
+                </div>
+                <div id="cal-days-grid" class="cal-days-grid"></div>
+                <div class="cal-footer">
+                  <button type="button" id="cal-btn-hoy" class="cal-hoy-btn">Hoy</button>
+                  <button type="button" id="cal-btn-cerrar" class="cal-cerrar-btn">Cerrar</button>
+                </div>
               </div>
               <script>
                 (function() {
@@ -384,11 +411,14 @@
                       hoy = d.getFullYear() + "-" + m + "-" + dia;
                     }
                     var el = document.getElementById("cita-fecha");
+                    var txt = document.getElementById("cita-fecha-texto");
                     if (el) {
-                      el.min = hoy;
                       el.value = hoy;
-                      el.setAttribute("min", hoy);
                       el.setAttribute("value", hoy);
+                    }
+                    if (txt && hoy && hoy.indexOf("-") !== -1) {
+                      var p = hoy.split("-");
+                      txt.textContent = p[2] + "/" + p[1] + "/" + p[0];
                     }
                   } catch (err) {}
                 })();
