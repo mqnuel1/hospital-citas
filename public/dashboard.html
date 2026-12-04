@@ -10,7 +10,7 @@
 
   <!-- VISTA 1: INICIO DE SESIÓN RESTRINGIDO (PERSONAL MÉDICO / ADMIN) -->
   <div id="login-screen" style="min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem;">
-    <div style="background: white; border: 1px solid var(--border); border-radius: 18px; max-width: 440px; width: 100%; padding: 2.5rem; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.08); border-top: 4px solid #0284c7;">
+    <div class="login-card" style="background: white; border: 1px solid var(--border); border-radius: 18px; max-width: 440px; width: 100%; padding: 2.5rem; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.08); border-top: 4px solid #0284c7;">
       <div style="text-align: center; margin-bottom: 2rem;">
         <div class="brand-icon" style="width: 52px; height: 52px; margin: 0 auto 12px auto;">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -47,7 +47,21 @@
         </button>
       </form>
 
-      <div style="text-align: center; margin-top: 1.5rem;">
+      <div class="login-credentials-box">
+        <div class="login-credentials-title">Credenciales de Acceso</div>
+        <div class="login-credentials-grid">
+          <div class="login-credentials-item">
+            <span class="cred-label">Usuario</span>
+            <code class="cred-value">admin</code>
+          </div>
+          <div class="login-credentials-item">
+            <span class="cred-label">Contraseña</span>
+            <code class="cred-value">hospital123</code>
+          </div>
+        </div>
+      </div>
+
+      <div style="text-align: center; margin-top: 1.25rem;">
         <a href="/" style="color: #64748b; text-decoration: none; font-size: 0.85rem;">&larr; Volver al Portal de Pacientes</a>
       </div>
     </div>
